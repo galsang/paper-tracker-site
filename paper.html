@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>논문 보기 · Paper Tracker</title>
+<style>
+:root { color-scheme: light dark;
+  --bg: #e9e6dd; --panel: #fffdf8; --ink: #1c1a15; --muted: #6f6a5e; --line: #e3dfd3; --accent: #0d6b5a; --accent-soft: #dcefe9; --err: #a3352b;
+  --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Georgia, "Apple SD Gothic Neo", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif; }
+@media (prefers-color-scheme: dark) { :root { --bg: #15161a; --panel: #1d1f24; --ink: #ecebe6; --muted: #9a988f; --line: #2e3138; --accent: #58c4ad; --accent-soft: #1c3a35; --err: #f29d92; } }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; font: 14px/1.5 var(--sans); color: var(--ink); background: var(--bg); display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: var(--accent); }
+header { display: flex; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+header h1 { flex: 1; min-width: 0; margin: 0; font: 600 16px/1.3 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 4px 10px; white-space: nowrap; text-decoration: none; color: var(--ink); }
+.tb:hover { border-color: var(--accent); }
+.tb[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+.zoom { display: flex; gap: 4px; align-items: center; } .zoom span { min-width: 44px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+main { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 0; position: relative; }
+body.noside main { grid-template-columns: minmax(0, 1fr); } body.noside aside { display: none; }
+aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
+.tabs { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+#toc { overflow-y: auto; flex: 1; padding: 4px 0 24px; }
+#toc h2 { font: 600 12px var(--sans); color: var(--muted); margin: 12px 14px 2px; }
+#toc button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 12px 5px 10px; border-left: 4px solid var(--c, transparent); margin: 3px 0; font-size: 13px; overflow-wrap: anywhere; }
+#toc button:hover, #toc button.on { background: var(--accent-soft); }
+#toc .q { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#toc .c { display: block; font-weight: 600; white-space: pre-wrap; }
+#toc .empty { padding: 10px 14px; color: var(--muted); }
+#view { overflow: auto; min-width: 0; padding: 16px 16px 60px; position: relative; }
+.row { display: flex; gap: 14px; width: max-content; min-width: 100%; justify-content: center; margin-bottom: 14px; }
+.page { position: relative; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,.22); flex: none; container-type: size; }
+.page canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.layer { position: absolute; inset: 0; mix-blend-mode: multiply; }
+.layer.top { mix-blend-mode: normal; pointer-events: none; }
+.hl { position: absolute; background: var(--c); opacity: .5; cursor: pointer; border-radius: 1px; }
+.hl.underline { background: none; border-bottom: 2px solid var(--c); opacity: 1; }
+.hl.image { background: none; border: 2px solid var(--c); opacity: 1; }
+.hl.has { box-shadow: 0 2px 0 -0.5px #1c1a15; }
+.hl.on { opacity: .85; outline: 2px solid var(--c); }
+.ft { position: absolute; color: var(--c); line-height: 1.2; white-space: pre-wrap; overflow-wrap: anywhere; background: rgba(255,255,255,.86); pointer-events: auto; cursor: pointer; font-family: var(--sans); }
+.ft.on { outline: 2px solid var(--accent); }
+.pin { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50% 50% 50% 2px; background: var(--c); border: 1.5px solid rgba(0,0,0,.55); padding: 0; pointer-events: auto; }
+.layer svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.margin { position: relative; width: 230px; flex: none; }
+.cm { position: absolute; left: 0; right: 0; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); border-left: 4px solid var(--c); background: var(--panel); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
+.cm.on { border-color: var(--accent); border-left-color: var(--c); }
+.msg { max-width: 620px; margin: 40px auto; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.msg.err b { color: var(--err); }
+@media (max-width: 900px) {
+  main { grid-template-columns: minmax(0, 1fr); } aside { position: absolute; inset: 0; z-index: 5; border: 0; }
+  #view { padding: 8px 6px 50px; } .row { flex-direction: column; align-items: center; gap: 6px; }
+  .margin { height: auto !important; } .cm { position: static; margin-bottom: 6px; }
+  .zoom span, #src { display: none; } header { padding: 7px 8px; gap: 6px; } header h1 { font-size: 14px; } .tb { padding: 4px 8px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <button class="tb" id="side" type="button" aria-pressed="true">목차</button>
+  <h1 id="title">불러오는 중…</h1>
+  <select class="tb" id="docs" aria-label="PDF 고르기" hidden></select>
+  <div class="zoom"><button class="tb" id="zo" type="button" aria-label="축소">−</button><span id="zv">100%</span><button class="tb" id="zi" type="button" aria-label="확대">+</button></div>
+  <a class="tb" id="src" target="_blank" rel="noopener" hidden>arXiv 원문</a>
+</header>
+<main>
+  <aside aria-label="하이라이트 목차"><div class="tabs"><button class="tb" id="tAll" type="button" aria-pressed="true">전체</button><button class="tb" id="tCm" type="button" aria-pressed="false">코멘트</button></div><div id="toc"></div></aside>
+  <div id="view" tabindex="0"><div class="msg" id="msg">논문을 불러오는 중…</div></div>
+</main>
+<script>window.PT_STATIC = true;</script>
+<script type="module">
+// 논문 PDF 는 여기(또는 공개 사이트)에 두지 않는다. 보는 사람의 브라우저가 arXiv 에서 받아 그리고, 그 위에 하이라이트를 겹친다.
+import * as pdfjs from "./pdfjs/pdf.min.mjs";
+const STATIC = !!window.PT_STATIC, $ = (id) => document.getElementById(id);
+const base = new URL("./pdfjs/", location.href).href;
+pdfjs.GlobalWorkerOptions.workerSrc = base + "pdf.worker.min.mjs";
+const color = (c) => /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#ffd400";
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const toBox = (vp, r) => [...vp.convertToViewportPoint(r[0], r[1]), ...vp.convertToViewportPoint(r[2], r[3])];
+const narrow = matchMedia("(max-width: 900px)");
+let items = [], pages = [], zoom = 1, onlyComments = false, current = null, task = null, gen = 0;
+
+function fail(title, detail, url) {
+  const m = el("div", "msg err"); m.append(el("b", "", title), el("div", "", detail));
+  if (url) { const a = el("a", "", "arXiv에서 논문 열기"); a.href = url; a.target = "_blank"; a.rel = "noopener"; m.append(a); }
+  $("view").replaceChildren(m);
+}
+function toc() {
+  const box = $("toc"), list = items.filter((a) => !onlyComments || a.comment); box.replaceChildren(); let last = null;
+  if (!list.length) box.append(el("div", "empty", onlyComments ? "코멘트가 없습니다." : "하이라이트가 없습니다."));
+  for (const a of list) {
+    if (a.pos.page !== last) { last = a.pos.page; box.append(el("h2", "", `${a.page || last + 1}쪽`)); }
+    const b = el("button"); b.type = "button"; b.style.setProperty("--c", color(a.color)); b.dataset.i = a.i;
+    if (a.comment) b.append(el("span", "c", a.comment));
+    if (a.text || !a.comment) b.append(el("span", "q", a.text || "(영역 표시)"));
+    b.onclick = () => { if (narrow.matches) side(false); go(a.i); };
+    box.append(b);
+  }
+}
+function select(i) {
+  current = i;
+  document.querySelectorAll(".on").forEach((e) => e.classList.remove("on"));
+  document.querySelectorAll(`[data-i="${i}"]`).forEach((e) => e.classList.add("on"));
+}
+function go(i) {  // 하이라이트가 화면 위쪽 1/3 쯤에 오게
+  select(i); const a = items[i], pg = pages[a.pos.page]; if (!pg) return;
+  const mark = pg.box.querySelector(`[data-i="${i}"]`), v = $("view");
+  const r = (mark || pg.box).getBoundingClientRect(), o = v.getBoundingClientRect();
+  v.scrollBy({ top: r.top - o.top - v.clientHeight / 3, left: r.left < o.left || r.right > o.right ? r.left - o.left - 40 : 0 });
+  history.replaceState(null, "", "#h" + i);
+}
+function fromPage(i) { select(i); const b = $("toc").querySelector(`[data-i="${i}"]`); if (b) b.scrollIntoView({ block: "nearest" }); }
+
+// 좌표는 PDF 좌표계(왼쪽 아래가 원점)이므로 쪽 크기에 대한 비율로 바꿔 두면 확대해도 다시 계산할 필요가 없다.
+function overlay(pg, n) {
+  const vp = pg.vp, layer = el("div", "layer"), top = el("div", "layer top"); pg.box.append(layer, top);
+  const place = (e, r) => { const [x1, y1, x2, y2] = toBox(vp, r);
+    e.style.left = Math.min(x1, x2) / vp.width * 100 + "%"; e.style.top = Math.min(y1, y2) / vp.height * 100 + "%";
+    e.style.width = Math.abs(x2 - x1) / vp.width * 100 + "%"; e.style.height = Math.abs(y2 - y1) / vp.height * 100 + "%"; };
+  const mark = (e, a) => { e.dataset.i = a.i; e.style.setProperty("--c", color(a.color)); e.onclick = () => fromPage(a.i); if (a.comment) e.title = a.comment; };
+  for (const a of items) {
+    const rects = a.pos.page === n ? a.pos.rects : a.pos.page + 1 === n ? a.pos.next : null;
+    if (a.pos.page === n && a.pos.paths) {
+      const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", `0 0 ${vp.width} ${vp.height}`);
+      for (const p of a.pos.paths) { const l = document.createElementNS(NS, "polyline"), pts = [];
+        for (let k = 0; k + 1 < p.length; k += 2) pts.push(vp.convertToViewportPoint(p[k], p[k + 1]).join(","));
+        l.setAttribute("points", pts.join(" ")); l.setAttribute("fill", "none"); l.setAttribute("stroke", color(a.color)); l.setAttribute("stroke-width", a.pos.width || 2); svg.append(l); }
+      svg.dataset.i = a.i; layer.append(svg);
+    }
+    for (const r of rects || []) {
+      let e;
+      if (a.kind === "text") { e = el("div", "ft", a.comment); mark(e, a); place(e, r); e.style.height = "auto"; e.style.fontSize = (a.pos.size || 10) / vp.width * 100 + "cqw"; top.append(e); }
+      else if (a.kind === "note") { e = el("button", "pin"); e.type = "button"; e.setAttribute("aria-label", "코멘트"); mark(e, a); place(e, r); e.style.width = e.style.height = ""; top.append(e); }
+      else { e = el("div", `hl ${["underline", "image"].includes(a.kind) ? a.kind : ""}${a.comment ? " has" : ""}`); mark(e, a); place(e, r); layer.append(e); }
+    }
+  }
+}
+function notes(pg, n) {  // 코멘트는 줄 친 높이에 맞춰 옆에 붙인다. 좁은 화면에서는 쪽 아래에 놓는다
+  const own = items.filter((a) => a.pos.page === n && a.comment && (a.kind !== "text" || narrow.matches));
+  pg.margin.replaceChildren(); let bottom = 0;
+  for (const a of own) {
+    const c = el("div", "cm", a.comment); c.style.setProperty("--c", color(a.color)); c.dataset.i = a.i; c.onclick = () => go(a.i); pg.margin.append(c);
+    if (narrow.matches || !a.pos.rects) continue;
+    const y = toBox(pg.vp, a.pos.rects[0]), t = Math.max(Math.min(y[1], y[3]) / pg.vp.height * pg.h, bottom);
+    c.style.top = t + "px"; bottom = t + c.offsetHeight + 6;
+  }
+}
+function layout() {
+  const v = $("view"), keep = v.scrollHeight > v.clientHeight ? v.scrollTop / v.scrollHeight : 0;
+  const margins = !narrow.matches && items.some((a) => a.comment && a.kind !== "text");
+  const room = v.clientWidth - (narrow.matches ? 12 : 32) - (margins ? 244 : 0), fit = Math.max(260, Math.min(room, 900));
+  for (const [n, pg] of pages.entries()) {
+    pg.w = Math.round(fit * zoom); pg.h = Math.round(pg.w * pg.vp.height / pg.vp.width);
+    pg.box.style.width = pg.w + "px"; pg.box.style.height = pg.h + "px";
+    pg.margin.style.display = narrow.matches || margins ? "" : "none"; pg.margin.style.width = narrow.matches ? pg.w + "px" : "";
+    notes(pg, n); if (pg.near) draw(pg);
+  }
+  $("zv").textContent = Math.round(zoom * 100) + "%"; v.scrollTop = keep * v.scrollHeight;
+  if (current != null) select(current);
+}
+async function draw(pg) {
+  const want = pg.w * Math.min(devicePixelRatio || 1, 2);
+  if (pg.drawn === want) return; pg.drawn = want;
+  if (pg.job) pg.job.cancel();
+  const canvas = el("canvas"), vp = pg.proxy.getViewport({ scale: want / pg.vp.width });
+  canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+  const job = pg.job = pg.proxy.render({ canvas, viewport: vp, annotationMode: pdfjs.AnnotationMode.DISABLE });
+  try { await job.promise; if (pg.job !== job) return; pg.box.querySelector("canvas")?.remove(); pg.box.prepend(canvas); }
+  catch (e) { if (e.name !== "RenderingCancelledException") { console.error(e); if (pg.job === job) pg.drawn = 0; } }
+}
+function drop(pg) { if (pg.job) pg.job.cancel(); pg.job = null; pg.drawn = 0; pg.box.querySelector("canvas")?.remove(); }  // 멀어진 쪽은 비워 메모리를 아낀다
+
+let seen = null;
+async function open(doc, info) {
+  const my = ++gen; if (task) task.destroy(); if (seen) seen.disconnect(); pages = []; current = null;
+  items = doc.items.filter((a) => a.pos).map((a, i) => ({ ...a, i })); toc();
+  const abs = doc.pdf.replace("/pdf/", "/abs/"); $("src").href = abs; $("src").hidden = false;
+  const m = el("div", "msg", "arXiv에서 논문을 불러오는 중…"); $("view").replaceChildren(m);
+  task = pdfjs.getDocument({ url: doc.pdf, cMapUrl: base + "cmaps/", cMapPacked: true, standardFontDataUrl: base + "standard_fonts/", wasmUrl: base + "wasm/", iccUrl: base + "iccs/" });
+  task.onProgress = ({ loaded }) => { m.textContent = `arXiv에서 논문을 불러오는 중… ${(loaded / 1e6).toFixed(1)}MB`; };
+  let got = false;
+  try {
+    const pdf = await task.promise; got = true;
+    const proxies = await Promise.all(Array.from({ length: pdf.numPages }, (_, k) => pdf.getPage(k + 1)));
+    if (my !== gen) return;
+    const frag = document.createDocumentFragment();
+    proxies.forEach((proxy, n) => { const row = el("div", "row"), box = el("div", "page"), margin = el("div", "margin"); row.append(box, margin); frag.append(row);
+      const pg = { proxy, vp: proxy.getViewport({ scale: 1 }), box, margin, near: false, drawn: 0, job: null }; pages.push(pg); overlay(pg, n); });
+    $("view").replaceChildren(frag); layout();
+    seen = new IntersectionObserver((es) => { for (const e of es) { const pg = pages.find((p) => p.box === e.target); if (!pg) continue; pg.near = e.isIntersecting; pg.near ? draw(pg) : drop(pg); } }, { root: $("view"), rootMargin: "1200px 0px" });
+    pages.forEach((p) => seen.observe(p.box));
+    const h = /^#h(\d+)$/.exec(location.hash); if (h && items[+h[1]]) go(+h[1]);
+  } catch (e) { if (my !== gen) return; console.error(e); fail(got ? "논문을 화면에 그리지 못했습니다" : "arXiv에서 논문을 불러오지 못했습니다", "잠시 뒤 새로고침해 보세요. 하이라이트 내용은 왼쪽 목차에서 볼 수 있습니다.", abs); }
+}
+function side(on) { document.body.classList.toggle("noside", !on); $("side").setAttribute("aria-pressed", on); if (pages.length) layout(); }
+$("side").onclick = () => side(document.body.classList.contains("noside"));
+$("zi").onclick = () => { zoom = Math.min(3, zoom * 1.2); layout(); }; $("zo").onclick = () => { zoom = Math.max(.5, zoom / 1.2); layout(); };
+for (const [id, v] of [["tAll", false], ["tCm", true]]) $(id).onclick = () => { onlyComments = v; $("tAll").setAttribute("aria-pressed", !v); $("tCm").setAttribute("aria-pressed", v); toc(); };
+let rt, lastW = innerWidth; addEventListener("resize", () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(() => pages.length && layout(), 150); });
+if (narrow.matches) side(false);
+
+(async () => {
+  const id = new URLSearchParams(location.search).get("id") || "";
+  if (!/^\d+$/.test(id)) return fail("주소가 올바르지 않습니다", "");
+  let info;
+  try { const r = await fetch(STATIC ? `hl/${id}.json` : `/api/papers/${id}/highlights`, { cache: "no-cache" }); if (!r.ok) throw new Error(r.status); info = await r.json(); }
+  catch (e) { $("title").textContent = "Paper Tracker"; return fail("하이라이트를 찾을 수 없습니다", STATIC ? "공개하지 않았거나 공개를 끝낸 논문입니다." : "대시보드가 켜져 있는지 확인해 주세요."); }
+  $("title").textContent = $("title").title = info.title || "제목 없음"; document.title = `${info.title || "논문"} · Paper Tracker`;
+  const docs = (info.docs || []).filter((d) => /^https:\/\/arxiv\.org\/pdf\//.test(d.pdf || ""));
+  if (!docs.length) return fail("이 논문은 논문 위에 겹쳐 볼 수 없습니다", "arXiv 판본이 확인된 PDF만 볼 수 있습니다.");
+  if (docs.length > 1) { const s = $("docs"); s.hidden = false; docs.forEach((d, k) => { const o = el("option", "", `PDF ${k + 1} (${d.items.length}개)`); o.value = k; s.append(o); }); s.onchange = () => open(docs[+s.value], info); }
+  open(docs[0], info);
+})();
+</script>
+</body>
+</html>

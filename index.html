@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Tracker</title>
+<style>
+:root {
+  --bg: #f6f4ee; --panel: #fffdf8; --ink: #1c1a15; --muted: #6f6a5e; --line: #e3dfd3;
+  --accent: #0d6b5a; --accent-soft: #dcefe9; --star: #c98a00;
+  --pub: #17694a; --pub-bg: #dbf0e4; --acc: #1f5fa8; --acc-bg: #dde9f8;
+  --pre: #5d5a52; --pre-bg: #eceae3; --rev: #8a5a00; --rev-bg: #f8ebcc; --web: #256a6a; --web-bg: #dcefee; --err: #a3352b; --err-bg: #f9e1dd;
+  --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Georgia, "Apple SD Gothic Neo", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15161a; --panel: #1d1f24; --ink: #ecebe6; --muted: #9a988f; --line: #2e3138;
+    --accent: #58c4ad; --accent-soft: #1c3a35; --star: #f0b530;
+    --pub: #7fdcb0; --pub-bg: #173a2b; --acc: #8fbdf2; --acc-bg: #1a2f4a;
+    --pre: #b9b6ab; --pre-bg: #2b2d33; --rev: #f0c060; --rev-bg: #40320f; --web: #8fd3d0; --web-bg: #173b3b; --err: #f29d92; --err-bg: #442019;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.55 var(--sans); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+.bar { display: flex; align-items: center; gap: 14px; padding: 12px 0 8px; flex-wrap: wrap; }
+.brand { font: 600 19px/1 var(--serif); letter-spacing: -.01em; margin-right: 4px; }
+.stats { display: flex; gap: 14px; color: var(--muted); font-size: 13px; }
+.stats b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.live { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pub); }
+.dot.busy { background: var(--star); animation: pulse 1.2s infinite; }
+.dot.err { background: var(--err); }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .dot.busy { animation: none; } }
+.icon-btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 5px 10px; }
+.icon-btn:hover { border-color: var(--accent); }
+.icon-btn.danger { background: var(--err-bg); color: var(--err); border-color: transparent; font-weight: 600; }
+.icon-btn.danger:hover { border-color: currentColor; }
+.icon-btn.go { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+.icon-btn.go:hover { border-color: currentColor; }
+.icon-btn:disabled { opacity: .55; cursor: default; }
+dialog.tabs-dlg { width: min(560px, 94vw); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); padding: 20px 22px; }
+dialog.tabs-dlg h2 { margin: 0 0 6px; font-size: 17px; }
+dialog.tabs-dlg p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+dialog.tabs-dlg ol { margin: 0 0 14px; padding-left: 22px; max-height: 46vh; overflow: auto; font-size: 13.5px; line-height: 1.55; }
+dialog.tabs-dlg .grp { border-top: 1px solid var(--line); padding: 10px 0; font-size: 13.5px; line-height: 1.55; }
+dialog.tabs-dlg .grp .sub { color: var(--muted); font-size: 12.5px; }
+dialog.tabs-dlg .grp button { margin-top: 6px; }
+dialog.tabs-dlg .foot { display: flex; justify-content: flex-end; gap: 8px; }
+
+.filters { display: flex; gap: 8px; padding: 4px 0 12px; flex-wrap: wrap; align-items: center; }
+.filters input[type=search] { flex: 1 1 220px; min-width: 160px; padding: 7px 11px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--panel); }
+.filters select { padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); max-width: 150px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; background: none; padding: 7px 11px; color: var(--muted); }
+.seg button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.toggle { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); white-space: nowrap; }
+
+main { padding: 6px 0 80px; }
+.day { margin: 22px 0 8px; display: flex; align-items: baseline; gap: 10px; font: 600 14px var(--sans); }
+.day small { color: var(--muted); font-weight: 400; }
+.empty { text-align: center; color: var(--muted); padding: 70px 20px; }
+.empty b { display: block; font: 600 17px var(--serif); color: var(--ink); margin-bottom: 6px; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 10px; }
+.card.pending { border-style: dashed; }
+.head { display: flex; gap: 10px; align-items: flex-start; }
+.title { font: 600 17.5px/1.32 var(--serif); letter-spacing: -.005em; flex: 1; overflow-wrap: anywhere; }
+.title a { color: var(--ink); }
+.star { border: 0; background: none; font-size: 19px; line-height: 1; color: var(--line); padding: 2px; }
+.star.on { color: var(--star); }
+.authors { color: var(--muted); font-size: 13px; margin-top: 3px; overflow-wrap: anywhere; }
+
+.meta { display: grid; grid-template-columns: 62px 1fr; gap: 3px 12px; margin: 11px 0 0; padding: 10px 12px;
+  background: color-mix(in srgb, var(--bg) 60%, var(--panel)); border-radius: 8px; font-size: 13px; }
+.meta dt { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.meta .sub { color: var(--muted); }
+.chip { display: inline-block; padding: 0 7px; border-radius: 99px; font-size: 12px; font-weight: 600; line-height: 1.65;
+  white-space: nowrap; vertical-align: 1px; }
+.chip.published { background: var(--pub-bg); color: var(--pub); }
+.chip.accepted { background: var(--acc-bg); color: var(--acc); }
+.chip.preprint { background: var(--pre-bg); color: var(--pre); }
+.chip.under_review { background: var(--rev-bg); color: var(--rev); }
+.chip.web { background: var(--web-bg); color: var(--web); }
+.chip.unknown { border: 1px solid var(--line); color: var(--muted); font-weight: 500; }
+.chip.dev { background: var(--pre-bg); color: var(--pre); font-weight: 500; }
+.chip.dev.remote { background: var(--acc-bg); color: var(--acc); }
+.chip.zot { background: var(--accent-soft); color: var(--accent); }
+.chip.err { background: var(--err-bg); color: var(--err); }
+.linkish { border: 0; background: none; padding: 0; color: var(--accent); }
+.linkish:hover { text-decoration: underline; }
+.visits { margin: 6px 0 0; padding: 0; list-style: none; columns: 2 220px; font-size: 12.5px; color: var(--muted);
+  font-variant-numeric: tabular-nums; }
+
+.top-row { display: flex; gap: 16px; align-items: flex-start; }
+.top-row .info { flex: 1; min-width: 0; }
+.thumb { flex: 0 0 132px; padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff;
+  cursor: zoom-in; box-shadow: 0 1px 3px rgba(0,0,0,.08); line-height: 0; }
+.thumb img { width: 100%; height: auto; display: block; }
+.thumb:hover { border-color: var(--accent); }
+dialog.zoom { width: auto; max-width: 96vw; background: none; border: 0; padding: 0; overflow: visible; }
+dialog.zoom img { display: block; max-height: 94vh; max-width: 96vw; border-radius: 8px; background: #fff; cursor: zoom-out; }
+@media (max-width: 640px) { .top-row { gap: 10px; } .thumb { flex-basis: 76px; } }
+.tldr { margin: 12px 0 0; font-size: 14.5px; line-height: 1.6; }
+.state-note { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.state-note.err { color: var(--err); }
+.more { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.more dl { display: grid; grid-template-columns: 62px 1fr; gap: 6px 12px; margin: 0; }
+.more dt { color: var(--muted); font-weight: 500; }
+.more dd { margin: 0; overflow-wrap: anywhere; }
+.kw { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; margin: 0 4px 4px 0; font-size: 12.5px; }
+.abstract { color: var(--muted); font-size: 13px; }
+.note-area { width: 100%; min-height: 56px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); resize: vertical; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 11px; font-size: 13px; align-items: center; }
+.actions .spacer { flex: 1; }
+.actions button { border: 0; background: none; padding: 0; color: var(--muted); }
+.actions button:hover { color: var(--accent); }
+.actions .abtn { border: 1px solid transparent; border-radius: 7px; padding: 3px 10px; font-size: 12.5px; font-weight: 600; line-height: 1.5; }
+.actions .abtn.zotero { background: var(--accent-soft); color: var(--accent); }
+.actions .abtn.retry { background: var(--acc-bg); color: var(--acc); }
+.actions .abtn.hide { background: var(--pre-bg); color: var(--pre); }
+.actions .abtn.remove { background: var(--err-bg); color: var(--err); }
+.actions .abtn:hover { border-color: currentColor; }
+.actions .abtn.zotero:hover { color: var(--accent); } .actions .abtn.retry:hover { color: var(--acc); }
+.actions .abtn.hide:hover { color: var(--pre); } .actions .abtn.remove:hover { color: var(--err); }
+.actions .btn-group { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.actions a.abtn { text-decoration: none; display: inline-block; }
+.hidden-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--muted); font-size: 13px; }
+.hidden-bar.actions { flex-wrap: wrap; }
+.actions .abtn.line { background: var(--panel); border-color: var(--line); color: var(--muted); }
+.actions .abtn.line.arxiv, .actions .abtn.line.arxiv:hover { color: var(--rev); }
+.actions .abtn.line.pdf, .actions .abtn.line.pdf:hover { color: var(--pub); }
+.actions .abtn.line.code, .actions .abtn.line.code:hover { color: var(--acc); }
+.actions .abtn.line.more-btn:hover { color: var(--ink); }
+.actions .abtn.line:hover { border-color: currentColor; }
+
+table.list { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+.table-scroll { overflow-x: auto; border-radius: 12px; }
+table.list th { text-align: left; font-weight: 600; color: var(--muted); padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.list td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.list tr.row { cursor: pointer; }
+table.list tr.row:hover td { background: color-mix(in srgb, var(--accent-soft) 40%, transparent); }
+table.list td.t { font: 600 14px/1.35 var(--serif); min-width: 260px; }
+table.list td.t small { display: block; font: 400 12px var(--sans); color: var(--muted); }
+table.list td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.list tr.detail td { background: var(--bg); padding: 12px; }
+table.list tr.detail .card { margin: 0; }
+
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); padding: 0; width: min(600px, 94vw); }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+.dlg { padding: 20px 22px; }
+.dlg h2 { font: 600 18px var(--serif); margin: 0 0 4px; }
+.dlg h3 { font: 600 14px var(--sans); margin: 20px 0 6px; }
+.dlg p { margin: 4px 0 8px; color: var(--muted); font-size: 13px; }
+.dlg label.row { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+.dlg label.row span small { display: block; color: var(--muted); }
+.dlg input[type=text], .dlg input[type=password], .dlg textarea { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.dlg .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 7px 14px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .btn.primary { color: #0c1513; } }
+.msg { margin-top: 10px; font-size: 13px; }
+.msg.err { color: var(--err); } .msg.ok { color: var(--pub); }
+.devrow { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; margin: 5px 0; font-size: 13px; }
+.static .live-only { display: none !important; }
+.star.fixed { cursor: default; }
+.note-text { white-space: pre-wrap; }
+.chip.hl { background: var(--rev-bg); color: var(--rev); border: 0; font-family: inherit; }
+a.chip.hl { text-decoration: none; } a.chip.hl:hover { text-decoration: underline; }
+.actions button.chip.hl { padding: 1px 8px; color: var(--rev); }
+.hl-share { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; }
+.hl-share small { display: block; color: var(--muted); }
+.hls { list-style: none; margin: 0; padding: 0; }
+.hls li { border-left: 4px solid var(--hl, var(--line)); padding: 1px 0 1px 10px; margin: 0 0 9px; font-size: 13.5px; }
+.hls .pg { color: var(--muted); font-size: 12px; margin-left: 6px; white-space: nowrap; }
+.hls .cm { margin-top: 3px; padding: 5px 9px; border-radius: 7px; background: var(--bg); white-space: pre-wrap; }
+@media (max-width: 640px) { .wrap { padding: 0 12px; } .card { padding: 13px 13px; } .live span.txt { display: none; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="bar">
+    <div class="brand">Paper Tracker</div>
+    <div class="stats" id="stats"></div>
+    <div class="live live-only"><span class="dot" id="dot"></span><span class="txt" id="liveText">연결 중…</span>
+      <button class="icon-btn go" id="syncNow" type="button" hidden>지금 sync</button>
+      <button class="icon-btn danger" id="closeTabs" type="button">논문 탭 닫기</button>
+      <button class="icon-btn" id="openSettings" type="button">설정</button></div>
+  </div>
+  <div class="filters">
+    <input type="search" id="q" placeholder="제목·저자·초록·요약·학회 검색" aria-label="검색">
+    <div class="seg" id="days" role="group" aria-label="기간">
+      <button type="button" data-v="" aria-pressed="true">전체</button><button type="button" data-v="1" aria-pressed="false">24시간</button><button type="button" data-v="7" aria-pressed="false">7일</button><button type="button" data-v="30" aria-pressed="false">30일</button>
+    </div>
+    <select id="source" aria-label="출처"><option value="">출처 전체</option></select>
+    <select id="pub" aria-label="발표 상태"><option value="">발표 상태 전체</option><option value="published">게재</option><option value="accepted">채택</option><option value="preprint">프리프린트</option><option value="under_review">심사 중</option><option value="web">웹 글</option><option value="unknown">미확인</option></select>
+    <select id="device" aria-label="기기"><option value="">기기 전체</option><option value="local">이 컴퓨터</option><option value="synced">모바일·다른 기기</option></select>
+    <select id="zot" class="live-only" aria-label="Zotero"><option value="">Zotero 전체</option><option value="in">Zotero에 있음</option><option value="out">Zotero에 없음</option></select>
+    <select id="sort" aria-label="정렬"><option value="first_seen">처음 연 순</option><option value="last_seen">최근 열람순</option><option value="published_date">공개일순</option><option value="visit_count">열람 횟수순</option><option value="citation_count">인용순</option></select>
+    <label class="toggle"><input type="checkbox" id="starred"> ★만</label>
+    <label class="toggle live-only"><input type="checkbox" id="hidden"> 숨긴 항목</label>
+    <div class="seg" id="view" role="group" aria-label="보기 방식"><button type="button" data-v="cards" aria-pressed="true">카드</button><button type="button" data-v="table" aria-pressed="false">표</button></div>
+  </div>
+</div></header>
+
+<main class="wrap" id="list"></main>
+
+<dialog id="tabsDlg" class="tabs-dlg">
+  <h2 id="tabsDlgTitle"></h2>
+  <p id="tabsDlgNote"></p>
+  <ol id="tabsDlgList"></ol>
+  <div id="tabsDlgGroups"></div>
+  <div class="foot"><button type="button" class="icon-btn" id="tabsDlgCancel">취소</button>
+    <button type="button" class="icon-btn danger" id="tabsDlgGo">모두 닫기</button></div>
+</dialog>
+<dialog id="zoom" class="zoom"><img id="zoomImg" alt=""></dialog>
+<dialog id="settings"><form class="dlg" id="settingsForm" method="dialog">
+  <h2>설정</h2>
+  <h3>Zotero 연동</h3>
+  <p id="zStatus"></p>
+  <label>API 키 <input type="password" id="zKey" autocomplete="off" placeholder="새 키를 붙여넣으세요 (저장된 키는 표시되지 않습니다)"></label>
+  <p><a href="https://www.zotero.org/settings/keys/new" target="_blank" rel="noopener">zotero.org에서 키 만들기</a> — “Allow library access”와 “Allow write access”를 켜 주세요. 키는 이 컴퓨터의 설정 파일에만 저장됩니다.</p>
+  <h3>어떤 논문을 Zotero에 넣을까요?</h3>
+  <label class="row"><input type="radio" name="zMode" value="all"><span>연 논문 모두<small>요약이 끝난 논문을 전부 자동으로 추가합니다.</small></span></label>
+  <label class="row"><input type="radio" name="zMode" value="repeat"><span>다시 연 논문만<small>서로 다른 날 2번 이상 열었거나 ★ 표시한 논문만 자동으로 추가합니다.</small></span></label>
+  <label class="row"><input type="radio" name="zMode" value="manual"><span>직접 고른 것만<small>카드의 “Zotero에 추가”를 누른 논문만 추가합니다.</small></span></label>
+  <label class="row"><input type="checkbox" id="zNew"><span>맞는 컬렉션이 없으면 새로 만들기<small>끄면 분류가 애매한 논문은 “Inbox (Paper Tracker)” 컬렉션에 모읍니다.</small></span></label>
+  <p>이미 Zotero에 있는 논문은 다시 넣지 않고, 기존 항목·컬렉션은 수정하지 않습니다. 추가한 항목에는 <code>paper-tracker</code> 태그가 붙습니다. 연결 이전에 본 논문은 자동으로 넣지 않습니다.</p>
+  <button type="button" class="linkish" id="zDisconnect" hidden>Zotero 연결 해제</button>
+
+  <h3>관심 분야</h3>
+  <p>적어 두면 요약에 “나와의 관련성” 한 줄이 추가됩니다. (이후 요약되는 논문부터 적용)</p>
+  <textarea id="interests" rows="2" placeholder="예: LLM interpretability, agent memory, 평가 방법론"></textarea>
+
+  <label class="row"><input type="checkbox" id="orUnpub"><span>OpenReview의 심사 중·게재 미확인 논문도 자동 요약<small>비공개 심사 논문의 내용을 LLM에 보내는 것은 학회 심사 규정에 어긋날 수 있어 기본은 꺼져 있습니다. 꺼 두어도 카드에서 논문별로 요약할 수 있습니다.</small></span></label>
+
+  <h3>제외할 저자</h3>
+  <p>이 저자가 들어간 논문(예: 내 논문)은 목록·요약·Zotero·탭 정리에서 뺍니다. 쉼표로 구분하며, “숨긴 항목”에서 다시 볼 수 있습니다.</p>
+  <input type="text" id="exAuthors" placeholder="예: Gildong Hong">
+
+  <h3>오래된 논문 탭 정리</h3>
+  <label class="row"><input type="checkbox" id="tabsAuto"><span>목록에 있는 논문 탭을 연 지 <input type="number" id="tabsDays" min="0.5" max="365" step="0.5" style="width:64px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)" aria-label="일 수">일이 지나면 Chrome에서 자동으로 닫기<small>이 컴퓨터의 Chrome만 해당합니다. 지금 보고 있는 탭과 시크릿 창은 닫지 않으며, 닫힌 논문은 이 목록에 그대로 남습니다. 처음 켜면 macOS가 Chrome 제어 허용 여부를 묻습니다.</small></span></label>
+  <p id="tabsInfo"></p>
+
+  <h3>알림과 기기 이름</h3>
+  <label class="row"><input type="checkbox" id="notify"><span>방금 연 논문의 요약이 준비되면 macOS 알림 보내기</span></label>
+  <div id="devices"></div>
+  <div class="msg" id="settingsMsg" role="status"></div>
+  <div class="btns"><button type="button" class="btn" id="closeSettings">닫기</button><button type="submit" class="btn primary">저장</button></div>
+</form></dialog>
+
+<script>window.PT_STATIC = true;</script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const STATIC = !!window.PT_STATIC;  // 읽기 전용 사본: 서버 없이 data.json 만 읽는다
+if (STATIC) document.documentElement.classList.add("static");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = (u) => (typeof u === "string" && /^https?:\/\//i.test(u)) ? esc(u) : "";
+const S = { papers: [], total: 0, version: -1, state: null, expanded: new Set(), visitsOpen: new Set(),
+  view: new URLSearchParams(location.search).get("view") || localStorage.getItem("pt.view") || "cards", f: { q: "", days: "", source: "", pub: "", device: "", zot: "", sort: "first_seen", starred: false, hidden: false } };
+
+const SOURCE = { arxiv: "arXiv", alphaxiv: "alphaXiv", huggingface: "HF Papers", openreview: "OpenReview", acl: "ACL Anthology",
+  doi: "출판사(DOI)", s2: "Semantic Scholar", ieee: "IEEE Xplore", neurips: "NeurIPS Proceedings", pmlr: "PMLR", cvf: "CVF Open Access",
+  jmlr: "JMLR", aaai: "AAAI", ijcai: "IJCAI", web: "웹" };
+const PUB = { published: "게재", accepted: "채택", preprint: "프리프린트", under_review: "심사 중", web: "웹 글", unknown: "미확인" };
+const PTYPE = { conference: "학회", journal: "저널", workshop: "워크숍", preprint: "",
+  research_article: "연구 글", technical_report: "기술 보고서", research_blog: "연구 블로그", explainer: "해설 글", slides: "발표 자료", web_page: "웹 페이지" };
+const WD = ["일", "월", "화", "수", "목", "금", "토"];
+const pad = (n) => String(n).padStart(2, "0");
+function fmtDT(ts) { if (!ts) return ""; const d = new Date(ts * 1000), y = d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + "/" : "";
+  return `${y}${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function dayKey(ts) { const d = new Date(ts * 1000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function dayLabel(ts) { const d = new Date(ts * 1000), today = dayKey(Date.now() / 1000), k = dayKey(ts);
+  const rel = k === today ? "오늘 · " : (k === dayKey(Date.now() / 1000 - 86400) ? "어제 · " : "");
+  return `${rel}${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`; }
+function devName(dev) { const n = (S.state && S.state.devices.names) || {}; return dev === "local" ? (n.local || "이 컴퓨터") : (n[dev] || n.default_synced || "다른 기기"); }
+function devChips(p) { const seen = [...new Set((p.visits || []).map((v) => v.device))];
+  return seen.map((d) => `<span class="chip dev ${d === "local" ? "" : "remote"}">${esc(devName(d))}</span>`).join(" "); }
+function nDays(p) { return new Set((p.visits || []).map((v) => dayKey(v.ts))).size; }
+function displayTitle(p) { return p.title || p.title_hint || p.key; }
+
+function pubCell(p) {
+  const st = p.pub_status || "unknown", venue = p.venue || p.venue_full || "";
+  let h = `<span class="chip ${esc(st)}">${PUB[st] || esc(st)}</span>`;
+  if (st === "published" || st === "accepted") {
+    h += ` <b>${esc(venue)}</b>`;
+    const t = PTYPE[p.pub_type] ?? p.pub_type;
+    if (t) h += ` <span class="sub">· ${esc(t)}</span>`;
+    if (p.venue && p.venue_full && p.venue_full !== p.venue) h += `<div class="sub">${esc(p.venue_full)}</div>`;
+  } else if (st === "web") {
+    h += ` <b>${esc(p.venue_full || "")}</b>`;
+    if (PTYPE[p.pub_type]) h += ` <span class="sub">· ${esc(PTYPE[p.pub_type])}</span>`;
+    h += `<div class="sub">논문 색인에 없는 웹 글</div>`;
+    return h;
+  } else if (st === "preprint") {
+    h += ` <span class="sub">학회·저널 게재는 확인되지 않음</span>`;
+  } else if (st === "under_review") {
+    h += venue ? ` ${esc(venue)}` : "";
+  } else if (p.source === "openreview") {
+    h += ` <span class="sub">OpenReview 페이지 — 심사 중이거나 게재 여부 미확인</span>`;
+  }
+  if (p.pub_evidence && st !== "preprint") h += `<div class="sub">근거: ${esc(p.pub_evidence)}</div>`;
+  return h;
+}
+function sourceCell(p) {
+  let h = esc(SOURCE[p.source] || p.source);
+  if (p.arxiv_id) h += ` <span class="sub">· arXiv:${esc(p.arxiv_id)}</span>`;
+  if (p.categories && p.categories.length) h += ` <span class="sub">· ${esc(p.categories.slice(0, 3).join(", "))}</span>`;
+  if (p.doi) h += ` <span class="sub">· DOI ${esc(p.doi)}</span>`;
+  return h;
+}
+function dateCell(p) {
+  if (!p.published_date) return `<span class="sub">알 수 없음</span>`;
+  let h = `<b>${esc(p.published_date)}</b>`;
+  if (p.arxiv_id) h += ` <span class="sub">arXiv 최초 등록</span>`;
+  if (p.updated_date && p.updated_date !== p.published_date) h += ` <span class="sub">· 최종 수정 ${esc(p.updated_date)}</span>`;
+  if (p.comment) h += `<div class="sub">${esc(p.comment)}</div>`;
+  return h;
+}
+function visitCell(p) {
+  const n = p.visit_count || 0, d = nDays(p), open = S.visitsOpen.has(p.id);
+  const byLast = S.f.sort === "last_seen";  // 정렬 기준인 시각을 굵게 보여 준다
+  let h = n > 1 && !byLast ? `<b>처음 ${fmtDT(p.first_seen)}</b>` : `<b>${fmtDT(p.last_seen)}</b>`;
+  if (n > 1) h += ` <span class="sub">· ${byLast ? "처음 " + fmtDT(p.first_seen) : "최근 " + fmtDT(p.last_seen)} · </span><button type="button" class="linkish" data-act="visits" data-id="${p.id}" aria-expanded="${open}">총 ${n}회${d > 1 ? ` (${d}일)` : ""}</button>`;
+  h += ` ${devChips(p)}`;
+  if (open) h += `<ul class="visits">${(p.visits || []).map((v) => `<li>${fmtDT(v.ts)} · ${esc(devName(v.device))}</li>`).join("")}</ul>`;
+  return h;
+}
+function zoteroChip(p) {
+  const cols = (p.zotero_collections || []).join(", ");
+  if (p.zotero_status === "exists" || p.zotero_status === "added")
+    return `<span class="chip zot" title="${p.zotero_status === "added" ? "Paper Tracker가 추가함" : "이미 라이브러리에 있던 항목"}">Zotero${cols ? ": " + esc(cols) : ""}</span>`;
+  if (p.zotero_status === "queued") return `<span class="chip dev">Zotero 추가 중…</span>`;
+  if (p.zotero_status === "error") return `<span class="chip err" title="${esc(p.zotero_error || "")}">Zotero 실패</span>`;
+  return "";
+}
+
+// Zotero 하이라이트: 개수는 목록과 함께 오고, 내용은 카드를 펼칠 때 받는다(읽기 전용 사본에는 공개한 것만 들어 있다).
+const HL_FIRST = 20;
+S.hl = new Map(); S.hlAll = new Set();
+const hlCount = (p) => p.hl_count ?? (p.highlights || []).length;
+async function loadHl(id) {
+  const p = paper(id); if (STATIC || !p || p.hl_pdf || !hlCount(p)) return;
+  S.hl.set(id, (await api(`/api/papers/${id}/highlights`)).highlights);
+}
+function hlHTML(p) {
+  const n = hlCount(p); if (!n) return "";
+  const list = STATIC ? p.highlights : S.hl.get(p.id);
+  let h = `<dt>하이라이트</dt><dd>`;
+  if (!STATIC) h += `<label class="hl-share"><input type="checkbox" data-act="hl-public" data-id="${p.id}" ${p.hl_public ? "checked" : ""}>
+    <span>공개 사이트에 보여 주기<small>${p.hl_public && !p.shareable ? "켜져 있지만, 이 논문은 공개 사본에 들어가지 않는 논문이라 올라가지 않습니다." : p.hl_public ? "앞으로 추가하는 하이라이트와 코멘트도 함께 올라갑니다." : "지금은 나만 볼 수 있습니다."} 바꾼 내용은 다음 자동 반영이나 ‘지금 sync’ 때 적용됩니다.</small></span></label>`;
+  if (p.hl_pdf) return h + `<a href="paper.html?id=${p.id}" target="_blank" rel="noopener">논문 위에서 보기</a></dd>`;
+  if (!list) return h + `<span class="sub">불러오는 중…</span></dd>`;
+  const shown = S.hlAll.has(p.id) ? list : list.slice(0, HL_FIRST);
+  h += `<ul class="hls">` + shown.map((a) => `<li${/^#[0-9a-f]{6}$/i.test(a.color || "") ? ` style="--hl:${a.color}"` : ""}>${esc(a.text)}${a.page ? `<span class="pg">p.${esc(a.page)}</span>` : ""}${a.comment ? `<div class="cm">${esc(a.comment)}</div>` : ""}</li>`).join("") + `</ul>`;
+  if (list.length > shown.length) h += `<button type="button" class="linkish" data-act="hl-all" data-id="${p.id}">나머지 ${list.length - shown.length}개 더 보기</button>`;
+  return h + `</dd>`;
+}
+function hlChip(p) {
+  const n = hlCount(p);
+  if (n && p.hl_pdf) return `<a class="chip hl" href="paper.html?id=${p.id}" target="_blank" rel="noopener" title="논문 위에 표시된 하이라이트와 코멘트 보기">하이라이트 ${n}${!STATIC && p.hl_public ? " · 공개" : ""}</a>`;
+  return n ? `<button type="button" class="chip hl" data-act="hl-open" data-id="${p.id}">하이라이트 ${n}${!STATIC && p.hl_public ? " · 공개" : ""}</button>` : "";
+}
+function cardHTML(p) {
+  const s = p.summary || {}, open = S.expanded.has(p.id);
+  const url = safeUrl(p.url), pdf = safeUrl(p.pdf_url), code = safeUrl(p.code_url);
+  const authors = p.authors || [];
+  const pending = p.status === "new" || p.status === "resolved";
+  const thumb = p.thumb_status === "ok" ? `<button type="button" class="thumb" data-act="zoom" data-id="${p.id}" aria-label="논문 1페이지 크게 보기"><img src="thumbs/${p.id}.jpg" alt="${esc(displayTitle(p))} 1페이지" loading="lazy"></button>` : "";
+  let h = `<article class="card ${pending ? "pending" : ""}" data-id="${p.id}"><div class="top-row">${thumb}<div class="info">
+    <div class="head"><h2 class="title">${url ? `<a href="${url}" target="_blank" rel="noopener">${esc(displayTitle(p))}</a>` : esc(displayTitle(p))}</h2>
+      ${STATIC ? (p.starred ? `<span class="star on fixed" role="img" aria-label="별표한 논문">★</span>` : "")
+        : `<button type="button" class="star ${p.starred ? "on" : ""}" data-act="star" data-id="${p.id}" aria-pressed="${!!p.starred}" aria-label="별표">★</button>`}</div>`;
+  if (authors.length) h += `<div class="authors">${esc(authors.slice(0, 5).join(", "))}${authors.length > 5 ? ` 외 ${authors.length - 5}명` : ""}</div>`;
+  h += `<dl class="meta">
+    <dt>열람</dt><dd>${visitCell(p)}</dd>
+    <dt>공개일</dt><dd>${dateCell(p)}</dd>
+    <dt>발표</dt><dd>${pubCell(p)}</dd>
+    <dt>출처</dt><dd>${sourceCell(p)}${p.citation_count != null ? ` <span class="sub">· 인용 ${Number(p.citation_count).toLocaleString()}회</span>` : ""}</dd>
+  </dl></div></div>`;
+  if (s.tldr) h += `<p class="tldr">${esc(s.tldr)}</p>`;
+  else if (p.status === "new") h += `<p class="state-note">논문 정보를 가져오는 중…</p>`;
+  else if (p.status === "resolved") h += `<p class="state-note">요약하는 중…</p>`;
+  else if (p.status === "held") h += `<p class="state-note">심사 중일 수 있는 OpenReview 논문이라 자동으로 요약하지 않았습니다. <button type="button" class="linkish" data-act="summarize" data-id="${p.id}">지금 요약하기</button></p>`;
+  else if (p.status === "excluded") h += `<p class="state-note">${esc(p.error || "제외한 논문")} — 추적에서 제외했습니다.</p>`;
+  else if (p.status === "failed" || p.status === "no_abstract") h += `<p class="state-note err">${esc(p.error || "요약할 수 없습니다")}</p>`;
+  if (open) {
+    h += `<div class="more"><dl>`;
+    for (const [label, k] of [["문제", "problem"], ["방법", "method"], ["결과", "results"], ["관련성", "relevance"]])
+      if (s[k]) h += `<dt>${label}</dt><dd>${esc(s[k])}</dd>`;
+    if (s.keywords && s.keywords.length) h += `<dt>키워드</dt><dd>${s.keywords.map((k) => `<span class="kw">${esc(k)}</span>`).join("")}</dd>`;
+    if (p.abstract) h += `<dt>${p.pub_status === "web" ? "본문 앞부분" : "초록"}</dt><dd class="abstract">${esc(p.abstract)}</dd>`;
+    if (!STATIC) h += `<dt>메모</dt><dd><textarea class="note-area" data-act="note" data-id="${p.id}" placeholder="이 논문에 대한 메모" aria-label="메모">${esc(p.note || "")}</textarea></dd>`;
+    else if (p.note) h += `<dt>메모</dt><dd class="note-text">${esc(p.note)}</dd>`;
+    h += hlHTML(p);
+    h += `</dl></div>`;
+  }
+  h += `<div class="actions">
+    <span class="btn-group">
+    <button type="button" class="abtn line more-btn" data-act="toggle" data-id="${p.id}" aria-expanded="${open}">${open ? "접기" : "자세히"}</button>
+    ${p.arxiv_id ? `<a class="abtn line arxiv" href="https://arxiv.org/abs/${esc(p.arxiv_id)}" target="_blank" rel="noopener">arXiv</a>`
+      : (url ? `<a class="abtn line arxiv" href="${url}" target="_blank" rel="noopener">원문</a>` : "")}
+    ${pdf ? `<a class="abtn line pdf" href="${pdf}" target="_blank" rel="noopener">PDF</a>` : ""}
+    ${code ? `<a class="abtn line code" href="${code}" target="_blank" rel="noopener">코드</a>` : ""}
+    </span>
+    ${zoteroChip(p)}
+    ${hlChip(p)}
+    <span class="spacer"></span>
+    ${STATIC ? "" : `<span class="btn-group">
+    ${S.state && S.state.zotero.configured && !["exists", "added", "queued"].includes(p.zotero_status) && p.title ? `<button type="button" class="abtn zotero" data-act="zotero" data-id="${p.id}">Zotero에 추가</button>` : ""}
+    ${["exists", "added"].includes(p.zotero_status) ? `<button type="button" class="abtn zotero" data-act="zotero-open" data-id="${p.id}" title="Zotero 앱에서 열기(PDF가 있으면 PDF를 바로 엽니다)">Zotero에서 열기</button>` : ""}
+    <button type="button" class="abtn retry" data-act="retry" data-id="${p.id}">다시 처리</button>
+    <button type="button" class="abtn hide" data-act="hide" data-id="${p.id}">${p.hidden ? "숨김 해제" : "숨기기"}</button>
+    <button type="button" class="abtn remove" data-act="remove" data-id="${p.id}">제거</button>
+    </span>`}
+  </div></article>`;
+  return h;
+}
+
+function sorted() {
+  const k = S.f.sort, arr = [...S.papers];
+  if (k !== "last_seen") arr.sort((a, b) => { const x = a[k], y = b[k];
+    if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return x < y ? 1 : x > y ? -1 : 0; });
+  return arr;
+}
+function render() {
+  const el = $("list"), arr = sorted();
+  if (!arr.length) {
+    const filtered = S.f.q || S.f.days || S.f.source || S.f.pub || S.f.device || S.f.zot || S.f.starred || S.f.hidden;
+    el.innerHTML = `<div class="empty"><b>${filtered ? "조건에 맞는 논문이 없습니다" : "아직 추적된 논문이 없습니다"}</b>${filtered ? "검색어나 필터를 바꿔 보세요." : STATIC ? "" : "Chrome에서 arXiv, OpenReview, ACL Anthology 등의 논문을 열면 여기에 자동으로 나타납니다."}</div>`;
+    return;
+  }
+  let h = "";
+  if (S.f.hidden && !STATIC) h += `<div class="hidden-bar actions"><span>숨긴 항목 <b>${S.total}</b>편</span>`
+    + `<button type="button" class="abtn remove" data-act="remove-hidden">숨긴 항목 모두 지우기</button></div>`;
+  if (S.view === "table") {
+    h += `<div class="table-scroll"><table class="list"><thead><tr><th>${S.f.sort === "last_seen" ? "최근 열람" : "처음 열람"}</th><th>제목</th><th>공개일</th><th>발표</th><th>출처</th><th>열람</th><th>기기</th><th>Zotero</th></tr></thead><tbody>`;
+    for (const p of arr) {
+      const st = p.pub_status || "unknown", venue = (st === "published" || st === "accepted" || st === "web") ? (p.venue || p.venue_full || "") : "";
+      h += `<tr class="row" data-act="toggle" data-id="${p.id}" tabindex="0"><td class="num">${fmtDT(S.f.sort === "last_seen" ? p.last_seen : p.first_seen)}</td>
+        <td class="t">${p.starred ? "★ " : ""}${esc(displayTitle(p))}<small>${esc((p.authors || []).slice(0, 3).join(", "))}${(p.authors || []).length > 3 ? " 외" : ""}</small></td>
+        <td class="num">${esc(p.published_date || "–")}</td><td><span class="chip ${esc(st)}">${PUB[st] || esc(st)}</span> ${esc(venue)}</td>
+        <td>${esc(SOURCE[p.source] || p.source)}</td><td class="num">${p.visit_count || 0}회${nDays(p) > 1 ? ` · ${nDays(p)}일` : ""}</td><td>${devChips(p)}</td><td>${zoteroChip(p) || `<span class="sub">–</span>`}</td></tr>`;
+      if (S.expanded.has(p.id)) h += `<tr class="detail"><td colspan="8">${cardHTML(p)}</td></tr>`;
+    }
+    h += `</tbody></table></div>`;
+  } else {
+    let last = "";
+    for (const p of arr) {
+      if (S.f.sort === "last_seen" || S.f.sort === "first_seen") { const f = S.f.sort, k = dayKey(p[f]); if (k !== last) { last = k;
+        const n = arr.filter((x) => dayKey(x[f]) === k).length; h += `<h2 class="day">${dayLabel(p[f])} <small>${n}편</small></h2>`; } }
+      h += cardHTML(p);
+    }
+  }
+  if (S.total > arr.length) h += `<p class="state-note" style="text-align:center">최근 ${arr.length}편만 표시 중입니다 (전체 ${S.total}편). 검색·필터로 좁혀 보세요.</p>`;
+  const active = document.activeElement, keep = active && active.dataset && active.dataset.act === "note" ? active.dataset.id : null;
+  if (keep) return;  // 메모 입력 중에는 다시 그리지 않는다
+  el.innerHTML = h;
+}
+
+// 읽기 전용 사본에서는 서버가 하던 검색·필터를 화면에서 한다.
+let DATA = null;
+async function staticApi(path) {
+  if (!DATA) { const r = await fetch("data.json", { cache: "no-cache" }); if (!r.ok) throw new Error(`자료를 불러오지 못했습니다 (${r.status})`); DATA = await r.json(); }
+  if (path.startsWith("/api/state")) return DATA.state;
+  if (!path.startsWith("/api/papers")) throw new Error("읽기 전용 사본에서는 쓸 수 없는 기능입니다.");
+  const q = new URLSearchParams(path.split("?")[1] || ""), text = (q.get("q") || "").toLowerCase(), now = Date.now() / 1000;
+  const papers = DATA.papers.filter((p) => {
+    if (text && !JSON.stringify([p.title, p.authors, p.abstract, p.summary, p.venue, p.venue_full, p.note, p.key, p.title_hint]).toLowerCase().includes(text)) return false;
+    if (q.get("source") && p.source !== q.get("source")) return false;
+    if (q.get("pub") && (p.pub_status || "unknown") !== q.get("pub")) return false;
+    if (q.get("starred") && !p.starred) return false;
+    if (q.get("days") && !(p.last_seen >= now - Number(q.get("days")) * 86400)) return false;
+    if (q.get("device") && !(p.visits || []).some((v) => (v.device === "local") === (q.get("device") === "local"))) return false;
+    return true;
+  });
+  return { papers, total: papers.length };
+}
+async function api(path, body) {
+  if (STATIC) return staticApi(path);
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `요청 실패 (${r.status})`);
+  return j;
+}
+async function loadPapers() {
+  const f = S.f, qs = new URLSearchParams();
+  if (f.q) qs.set("q", f.q); if (f.days) qs.set("days", f.days); if (f.source) qs.set("source", f.source);
+  if (f.pub) qs.set("pub", f.pub); if (f.device) qs.set("device", f.device); if (f.zot) qs.set("zotero", f.zot);
+  if (f.starred) qs.set("starred", "1"); if (f.hidden) qs.set("hidden", "1");
+  const j = await api("/api/papers?" + qs);
+  S.papers = j.papers; S.total = j.total; render();
+  if (!STATIC) { const ids = S.papers.filter((p) => S.expanded.has(p.id) && hlCount(p)).map((p) => p.id);
+    if (ids.length) { await Promise.all(ids.map(loadHl)); render(); } }
+}
+async function tick(force) {
+  try {
+    const st = await api("/api/state"); const changed = st.version !== S.version; S.state = st; S.version = st.version;
+    const c = st.counts;
+    if (STATIC) { $("stats").innerHTML = `<span>전체 <b>${c.total}</b></span><span>${fmtDT(DATA.generated_at)} 기준 · 읽기 전용</span>`; }
+    else $("stats").innerHTML = `<span>오늘 <b>${c.today}</b></span><span>7일 <b>${c.week}</b></span><span>전체 <b>${c.total}</b></span>`;
+    const dot = $("dot"); dot.className = "dot" + (st.poll.error ? " err" : c.pending ? " busy" : "");
+    $("liveText").textContent = st.poll.error ? "방문 기록을 읽지 못함" : c.pending ? `처리 중 ${c.pending}편` : st.poll.via === "extension" ? "추적 중 (확장)" : "추적 중";
+    $("liveText").title = st.poll.error || (st.zotero.error ? "Zotero: " + st.zotero.error : "");
+    renderSync(st.publish);
+    const sel = $("source"), cur = sel.value;
+    sel.innerHTML = `<option value="">출처 전체</option>` + st.sources.map((s) => `<option value="${esc(s)}">${esc(SOURCE[s] || s)}</option>`).join("");
+    sel.value = cur;
+    if (changed || force) await loadPapers();
+  } catch (e) { $("dot").className = "dot err"; $("liveText").textContent = "서버에 연결할 수 없음";
+    if (STATIC) $("list").innerHTML = `<div class="empty"><b>목록을 불러오지 못했습니다</b>${esc(e.message)}</div>`; }
+}
+
+// 숨긴 항목 모두 지우기: 지금 숨겨진 항목 전부(검색·필터와 상관없이)를 확인한 뒤 지운다.
+async function removeHidden() {
+  const h = await api("/api/hidden");
+  if (!h.count) { alert("숨긴 항목이 없습니다."); return; }
+  const ex = h.excluded ? `\n이 중 ${h.excluded}편은 '제외할 저자'로 숨겨진 논문입니다. 다시 열면 새로 추적되고, 다시 제외됩니다.` : "";
+  if (!confirm(`숨긴 항목 ${h.count}편을 모두 지울까요?\n\n검색·필터와 상관없이 숨긴 항목 전부가 대상입니다.${ex}\n\n열람 기록·요약·메모가 함께 지워지고 되돌릴 수 없습니다. 나중에 다시 열면 새로 추적됩니다.`)) return;
+  const typed = prompt(`정말 지우려면 지울 항목 수(${h.count})를 입력하세요.`);
+  if (typed === null) return;
+  if (typed.trim() !== String(h.count)) { alert("숫자가 맞지 않아 지우지 않았습니다."); return; }
+  const r = await api("/api/hidden/remove", { ids: h.ids });
+  S.expanded.clear(); await tick(true);
+  alert(`숨긴 항목 ${r.removed}편을 지웠습니다.` + (r.removed < h.count ? `\n(그사이 숨김이 풀린 ${h.count - r.removed}편은 남겨 두었습니다.)` : ""));
+}
+function paper(id) { return S.papers.find((p) => p.id === Number(id)); }
+$("list").addEventListener("click", async (ev) => {
+  const t = ev.target.closest("[data-act]"); if (!t || t.dataset.act === "note") return;
+  if (ev.target.closest("a")) return;
+  const id = Number(t.dataset.id), p = paper(id), act = t.dataset.act;
+  try {
+    if (act === "remove-hidden") { await removeHidden(); return; }
+    if (act === "toggle") { if (ev.target.closest(".card") && t.classList.contains("row")) return; S.expanded.has(id) ? S.expanded.delete(id) : S.expanded.add(id); render();
+      if (!STATIC && S.expanded.has(id) && hlCount(p)) { await loadHl(id); render(); } }
+    else if (act === "hl-open") { S.expanded.add(id); render(); await loadHl(id); render(); }
+    else if (act === "hl-all") { S.hlAll.add(id); render(); }
+    else if (act === "zoom") { $("zoomImg").src = `thumbs/${id}.jpg`; $("zoomImg").alt = displayTitle(p) + " 1페이지"; $("zoom").showModal(); }
+    else if (act === "visits") { S.visitsOpen.has(id) ? S.visitsOpen.delete(id) : S.visitsOpen.add(id); render(); }
+    else if (act === "star") { await api(`/api/papers/${id}`, { starred: !p.starred }); await tick(true); }
+    else if (act === "hide") { await api(`/api/papers/${id}`, { hidden: !p.hidden }); await tick(true); }
+    else if (act === "zotero-open") {
+      const r = await api(`/api/papers/${id}/zotero-open`, {});
+      if (r.opened === "item") { t.textContent = "Zotero에서 선택됨 (PDF 없음)"; setTimeout(() => render(), 3500); } }
+    else if (act === "remove") {
+      if (!confirm(`이 논문을 목록에서 제거할까요?\n\n${displayTitle(p)}\n\n열람 기록과 요약이 지워집니다. 나중에 다시 열면 새로 추적됩니다.`)) return;
+      await api(`/api/papers/${id}/remove`, {}); S.expanded.delete(id); await tick(true); }
+    else if (act === "retry") { await api(`/api/papers/${id}/retry`, {}); await tick(true); }
+    else if (act === "summarize") { await api(`/api/papers/${id}/retry`, { force_summary: true }); await tick(true); }
+    else if (act === "zotero") { await api(`/api/papers/${id}/zotero`, {}); await tick(true); }
+  } catch (e) { alert(e.message); }
+});
+$("list").addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.matches("tr.row")) ev.target.click(); });
+$("list").addEventListener("change", async (ev) => { const t = ev.target; if (t.dataset.act !== "hl-public") return;
+  const p = paper(t.dataset.id), on = t.checked;
+  if (on && !confirm(`이 논문의 하이라이트를 공개 사이트에 보여 줄까요?\n\n${displayTitle(p)}\n\n하이라이트 ${p.hl_count}개(코멘트 ${p.hl_comments}개)와 앞으로 추가하는 것이 모두 올라가고, 사이트 주소를 아는 사람은 누구나 볼 수 있습니다.`)) { t.checked = false; return; }
+  try { await api(`/api/papers/${p.id}`, { hl_public: on }); await tick(true); } catch (e) { t.checked = !on; alert(e.message); } });
+$("list").addEventListener("change", async (ev) => { const t = ev.target; if (t.dataset.act !== "note") return;
+  try { await api(`/api/papers/${t.dataset.id}`, { note: t.value }); const p = paper(t.dataset.id); if (p) p.note = t.value; } catch (e) { alert(e.message); } });
+
+let qTimer;
+$("q").addEventListener("input", (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.f.q = e.target.value.trim(); loadPapers(); }, 250); });
+for (const [id, key] of [["source", "source"], ["pub", "pub"], ["device", "device"], ["zot", "zot"]]) $(id).addEventListener("change", (e) => { S.f[key] = e.target.value; loadPapers(); });
+$("sort").addEventListener("change", (e) => { S.f.sort = e.target.value; render(); });
+$("starred").addEventListener("change", (e) => { S.f.starred = e.target.checked; loadPapers(); });
+$("hidden").addEventListener("change", (e) => { S.f.hidden = e.target.checked; loadPapers(); });
+function seg(id, cb) { $(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+  for (const x of $(id).children) x.setAttribute("aria-pressed", x === b); cb(b.dataset.v); }); }
+seg("days", (v) => { S.f.days = v; loadPapers(); });
+seg("view", (v) => { S.view = v; localStorage.setItem("pt.view", v); render(); });
+for (const x of $("view").children) x.setAttribute("aria-pressed", x.dataset.v === S.view);
+
+$("zoom").addEventListener("click", () => $("zoom").close());
+
+// ── 지금 sync: 자동 반영을 기다리지 않고 공개 사본을 바로 올린다 ──
+let syncBusy = false;  // 누른 뒤 결과를 보여 주는 동안에는 주기적인 갱신이 버튼 글자를 바꾸지 않는다
+function renderSync(p) {
+  const b = $("syncNow"); b.hidden = !(p && p.available); if (b.hidden || syncBusy) return;
+  b.disabled = p.running; b.textContent = p.running ? "sync 중…" : "지금 sync";
+  b.title = "공개 사이트에 지금 바로 반영합니다" + (p.last ? ` · 마지막 반영 ${fmtDT(p.last)}` : "");
+}
+$("syncNow").addEventListener("click", async () => {
+  const b = $("syncNow"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  syncBusy = true; b.disabled = true; b.textContent = "sync 중…";
+  try {
+    let p = await api("/api/publish", {});
+    while (p.running) { await wait(1000); p = (await api("/api/state")).publish; }
+    if (p.error || !p.result) throw new Error(p.error || "결과를 확인하지 못했습니다. 다시 눌러 주세요.");
+    b.textContent = p.result === "unchanged" ? "이미 최신입니다" : "올림 · 1~2분 뒤 보임";
+    await wait(5000);
+  } catch (e) { alert("sync 실패: " + e.message); }
+  finally { syncBusy = false; b.disabled = false; b.textContent = "지금 sync"; tick(false); }
+});
+
+// ── 열려 있는 논문 탭 한 번에 닫기 ──
+let tabsToClose = [];
+$("closeTabs").addEventListener("click", async () => {
+  const btn = $("closeTabs"); btn.disabled = true;
+  try {
+    tabsToClose = (await api("/api/tabs")).tabs;
+    const n = tabsToClose.length;
+    $("tabsDlgTitle").textContent = n ? `열려 있는 논문 탭 ${n}개를 닫을까요?` : "닫을 논문 탭이 없습니다";
+    $("tabsDlgNote").textContent = n ? "이 컴퓨터의 Chrome에 열려 있고 이 목록에 있는 논문의 탭입니다. 논문은 목록에 그대로 남습니다."
+      : "이 목록에 있는 논문 중 지금 Chrome에 열려 있는 탭이 없습니다.";
+    $("tabsDlgList").innerHTML = tabsToClose.map((t) => `<li>${esc(t.title)}${t.active ? " <small>(보고 있는 탭)</small>" : ""}</li>`).join("");
+    $("tabsDlgGo").hidden = !n; $("tabsDlgCancel").textContent = n ? "취소" : "닫기";
+    groupDone = {}; $("tabsDlgGroups").innerHTML = "";
+    $("tabsDlg").showModal();
+    refreshGroups(); clearInterval(groupTimer); groupTimer = setInterval(refreshGroups, 3000);
+  } catch (e) { alert(e.message); } finally { btn.disabled = false; }
+});
+// 모바일에서 만든 탭 그룹: PC Chrome 에서 그 그룹을 열면 여기서 닫을 수 있고, 닫은 탭은 모바일 그룹에서도 빠진다.
+let groupTimer = null, groupBusy = false, groupDone = {};
+function renderGroups(groups) {
+  $("tabsDlgGroups").innerHTML = groups.map((g) => {
+    const name = `‘${esc(g.name)}’`;
+    let h = `<div class="grp"><b>탭 그룹 ${name}</b> <span class="sub">· 탭 ${g.tabs}개 · 목록에 있는 것 ${g.on_list}개</span>`;
+    if (groupDone[g.name]) h += `<div>${esc(groupDone[g.name])}</div>`;
+    if (g.unseen && !groupDone[g.name]) {
+      return `<div class="grp"><b>탭 그룹 ${name}</b><div class="sub">이 컴퓨터의 Chrome에 열려 있지 않습니다. 북마크바 왼쪽의 탭 그룹 버튼에서 여시면 1분 안에 새 탭을 가져오고, 닫기 버튼도 나타납니다.</div></div>`;
+    }
+    if (g.open && g.targets) {
+      h += `<div class="sub">이 컴퓨터의 Chrome에 열려 있습니다. 닫은 탭은 그룹에서 빠져 모바일에서도 사라지고, 목록에 없는 탭은 그대로 둡니다.</div>
+        <button type="button" class="icon-btn danger" data-group="${esc(g.name)}">${name} 그룹의 탭 ${g.targets}개 닫기</button>`;
+    } else if (g.open) {
+      h += `<div class="sub">이 컴퓨터에 열려 있지만 닫을 탭이 없습니다(목록에 없는 탭만 남음).</div>`;
+    } else if (g.on_list) {
+      h += `<div class="sub">모바일 탭까지 닫으려면 Chrome에서 이 그룹을 여세요(북마크바 왼쪽의 탭 그룹 버튼 → ${name}). 열리면 여기에 닫기 버튼이 나타납니다.</div>`;
+    } else if (!groupDone[g.name]) {
+      h += `<div class="sub">목록에 있는 탭이 없습니다.</div>`;
+    }
+    return h + `</div>`;
+  }).join("");
+}
+async function refreshGroups() {
+  if (groupBusy) return;
+  try { renderGroups((await api("/api/tabgroups")).groups); } catch (e) { /* Chrome 이 꺼져 있는 경우 등 */ }
+}
+$("tabsDlgGroups").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-group]"); if (!b) return;
+  const name = b.dataset.group; groupBusy = true; b.disabled = true; b.textContent = "닫는 중…";
+  try {
+    const r = await api("/api/tabgroups/close", { name });
+    groupDone[name] = `탭 ${r.closed}개를 닫았습니다 · 동기화된 그룹의 탭 ${r.before}개 → ${r.after}개` +
+      (r.closed && r.after >= r.before ? " (아직 줄지 않았습니다. 잠시 뒤 다시 확인하세요)" : "");
+    tabsToClose = (await api("/api/tabs")).tabs;
+    $("tabsDlgList").innerHTML = tabsToClose.map((t) => `<li>${esc(t.title)}</li>`).join("");
+    $("tabsDlgTitle").textContent = tabsToClose.length ? `열려 있는 논문 탭 ${tabsToClose.length}개를 닫을까요?` : "닫을 논문 탭이 없습니다";
+    $("tabsDlgNote").textContent = ""; $("tabsDlgGo").hidden = !tabsToClose.length;
+    $("tabsDlgCancel").textContent = tabsToClose.length ? "취소" : "닫기";
+  } catch (e) { alert(e.message); } finally { groupBusy = false; refreshGroups(); }
+});
+$("tabsDlg").addEventListener("close", () => { clearInterval(groupTimer); groupTimer = null; });
+$("tabsDlgCancel").addEventListener("click", () => $("tabsDlg").close());
+$("tabsDlgGo").addEventListener("click", async () => {
+  const go = $("tabsDlgGo"); go.disabled = true;
+  try {
+    const r = await api("/api/tabs/close", { tabs: tabsToClose.map(({ window, tab, url }) => ({ window, tab, url })) });
+    $("tabsDlgTitle").textContent = `탭 ${r.closed}개를 닫았습니다`;
+    $("tabsDlgNote").textContent = r.closed < tabsToClose.length ? "그 사이 주소가 바뀌었거나 이미 닫힌 탭은 건너뛰었습니다." : "";
+    $("tabsDlgList").innerHTML = ""; go.hidden = true; $("tabsDlgCancel").textContent = "닫기";
+  } catch (e) { alert(e.message); } finally { go.disabled = false; }
+});
+
+// ── 설정 ──
+const dlg = $("settings");
+async function openSettings() {
+  const s = await api("/api/settings"); $("settingsMsg").textContent = ""; $("settingsMsg").className = "msg"; $("zKey").value = "";
+  $("zStatus").textContent = s.zotero.configured ? `연결됨: ${s.zotero.username || "Zotero 계정"}` : (s.zotero.has_key ? "키는 저장됨 — 아래에서 추가 방식을 선택하면 연결됩니다." : "아직 연결되지 않았습니다.");
+  for (const r of document.getElementsByName("zMode")) r.checked = r.value === s.zotero.mode;
+  $("zNew").checked = s.zotero.allow_new_collections; $("zDisconnect").hidden = !s.zotero.has_key;
+  $("interests").value = s.summary.interests; $("notify").checked = s.notify.enabled; $("orUnpub").checked = s.summary.openreview_unpublished;
+  $("exAuthors").value = (s.exclude_authors || []).join(", ");
+  $("tabsAuto").checked = s.tabs.auto_close; $("tabsDays").value = s.tabs.max_age_days;
+  $("tabsInfo").textContent = s.tabs.error ? "문제: " + s.tabs.error : (s.tabs.closed_total ? `지금까지 닫은 탭 ${s.tabs.closed_total}개` : "");
+  const synced = (S.state && S.state.devices.synced) || [];
+  $("devices").innerHTML = `<div class="devrow"><span>이 컴퓨터</span><input type="text" data-dev="local" value="${esc(s.devices.local || "")}"></div>` +
+    synced.map((g) => `<div class="devrow"><span title="${esc(g)}">동기화 기기 ${esc(g.slice(0, 6))}</span><input type="text" data-dev="${esc(g)}" value="${esc(s.devices[g] || "")}" placeholder="${esc(s.devices.default_synced || "")} (예: 갤럭시, 아이폰)"></div>`).join("");
+  dlg.showModal();
+}
+$("openSettings").addEventListener("click", () => openSettings().catch((e) => alert(e.message)));
+$("closeSettings").addEventListener("click", () => dlg.close());
+$("zDisconnect").addEventListener("click", async () => { if (!confirm("Zotero 연결을 해제할까요? 이미 추가된 항목은 그대로 남습니다.")) return;
+  await api("/api/settings", { zotero: { disconnect: true } }); dlg.close(); tick(true); });
+$("settingsForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); const msg = $("settingsMsg");
+  const devices = {}; for (const i of $("devices").querySelectorAll("input")) if (i.value.trim()) devices[i.dataset.dev] = i.value.trim();
+  const body = { interests: $("interests").value, notify: $("notify").checked, openreview_unpublished: $("orUnpub").checked, devices,
+    exclude_authors: $("exAuthors").value.split(",").map((x) => x.trim()).filter(Boolean),
+    tabs: { auto_close: $("tabsAuto").checked, max_age_days: Number($("tabsDays").value) || 2 } };
+  const mode = [...document.getElementsByName("zMode")].find((r) => r.checked), key = $("zKey").value.trim();
+  if (key || mode) { body.zotero = { allow_new_collections: $("zNew").checked }; if (key) body.zotero.api_key = key; if (mode) body.zotero.mode = mode.value; }
+  msg.className = "msg"; msg.textContent = "저장 중…";
+  try { await api("/api/settings", body); msg.className = "msg ok"; msg.textContent = "저장했습니다."; await tick(true); setTimeout(() => dlg.close(), 600); }
+  catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+});
+
+tick(true).then(() => { if (location.hash === "#settings") openSettings().catch(() => {}); });
+if (!STATIC) {
+  setInterval(() => { if (!document.hidden) tick(false); }, 4000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(false); });
+}
+</script>
+</body>
+</html>
